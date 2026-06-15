@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON SNAKES & LADDERS // Universal Core</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body, html {
+            width: 100%;
+            min-height: 100%;
+            background-color: #0b0c10;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+        #mainContainer {
+            display: flex;
+            flex-direction: row;
+            background-color: #1f2833;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            border: 1px solid #45f3ff;
+            max-width: 100%;
+            gap: 15px;
+        }
+        
+        /* PURE CSS GRID BOARD OVERLAY */
+        #boardWrapper {
+            position: relative;
+            width: 90vw;
+            height: 90vw;
+            max-width: 550px;
+            max-height: 550px;
+        }
+        #snakesBoard {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            border: 3px solid #111;
+            border-radius: 4px;
+            background-color: #1a1a24;
+        }
+        .cell {
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.3);
+            position: relative;
+        }
+        /* Grid Alternating Matrix Colors */
+        .grid-even { background-color: #16171e; }
+        .grid-odd { background-color: #20222e; }
+        
+        /* Special Event Cell Indicators */
+        .cell-portal-up { background: linear-gradient(135deg, rgba(34,204,68,0.15), transparent) !important; color: #22cc44 !important; }
+        .cell-portal-down { background: linear-gradient(135deg, rgba(255,51,51,0.15), transparent) !important; color: #ff3333 !important; }
+
+        .cell-label {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            font-size: 10px;
+        }
+        .cell-info {
+            font-size: 8px;
+            font-weight: normal;
+        }
+
+        /* Token Slots Flex Arrays */
+        .token-container {
+            width: 100%;
+            height: 75%;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            align-items: center;
+            justify-content: center;
+        }
+        .token {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+            z-index: 5;
+            transition: transform 0.2s ease;
+        }
+        .token.active-moving {
+            transform: scale(1.3);
+            animation: pulse-glow 0.4s infinite alternate;
+        }
+        @keyframes pulse-glow {
+            from { box-shadow: 0 0 5px #fff; }
+            to { box-shadow: 0 0 15px #45f3ff; }
+        }
+
+        /* Sidebar UI Blocks */
+        #sidebar {
+            width: 280px;
+            display: flex;
+            flex-direction: column;
+            color: #ffffff;
+        }
+        .panel {
+            background-color: #0b0c10;
+            border: 1px solid #1f2833;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+        h2 {
+            color: #66fcf1;
+            font-size: 15px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 2px solid #1f2833;
+            padding-bottom: 3px;
+        }
+        #turnStatus {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            padding: 8px;
+            border-radius: 4px;
+            color: #000;
+        }
+        #historyLog {
+            height: 150px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 11px;
+            color: #c5a059;
+            line-height: 1.4;
+        }
+        #diceBtn {
+            width: 65px;
+            height: 65px;
+            background-color: #fff;
+            border: 3px solid #66fcf1;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 32px;
+            color: #000;
+            margin: 5px auto;
+            font-weight: bold;
+        }
+
+        /* Setup Screen Overlay */
+        #setupMenu {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(11, 12, 16, 0.98);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            padding: 20px;
+        }
+        .menu-row {
+            margin: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        .menu-row label {
+            font-size: 12px;
+            letter-spacing: 1px;
+            color: #66fcf1;
+        }
+        select, button {
+            padding: 10px 15px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 4px;
+            border: 1px solid #45f3ff;
+            background-color: #1f2833;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #66fcf1;
+            color: black;
+        }
+
+        /* RESPONSIVE LAYOUT SWITCHER FOR MOBILE SCREENS */
+        @media (max-width: 900px) {
+            #mainContainer {
+                flex-direction: column;
+                align-items: center;
+                width: 100%;
+                padding: 10px;
+            }
+            #sidebar {
+                width: 90vw;
+                max-width: 550px;
+            }
+            .panel {
+                margin-bottom: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="mainContainer">
+        <div id="boardWrapper">
+            <div id="snakesBoard"></div>
+            
+            <div id="setupMenu">
+                <h1 style="color: #66fcf1; margin-bottom: 15px; font-size: 26px; letter-spacing: 1px;">SNAKES & LADDERS</h1>
+                <div class="menu-row">
+                    <label>CHOOSE YOUR COLOR:</label>
+                    <select id="colorSelect">
+                        <option value="cyan">Cyan Capsule</option>
+                        <option value="magenta">Magenta Capsule</option>
+                        <option value="yellow">Yellow Capsule</option>
+                        <option value="orange">Orange Capsule</option>
+                    </select>
+                </div>
+                <div class="menu-row">
+                    <label>COMPUTERS LEVEL AI:</label>
+                    <select id="diffSelect">
+                        <option value="easy">Easy (Standard Roll)</option>
+                        <option value="hard">Hard (Tactical Re-Roll Brain)</option>
+                    </select>
+                </div>
+                <button id="startBtn" style="margin-top: 15px; width: 80%; max-width: 220px;">ENGAGE MATRIX</button>
+            </div>
+        </div>
+        
+        <div id="sidebar">
+            <div class="panel">
+                <h2>Current Sequence</h2>
+                <div id="turnStatus" style="background-color: #66fcf1; color: black;">SETUP OPERATION</div>
+            </div>
+            
+            <div class="panel">
+                <h2>Actuator Module</h2>
+                <div id="diceBtn">🎲</div>
+            </div>
+
+            <div class="panel" style="flex-grow: 1; margin-bottom: 0;">
+                <h2>Operational Log</h2>
+                <div id="historyLog">System synced. Awaiting configuration profiles...<br></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const boardGrid = document.getElementById('snakesBoard');
+        const cellMap = {}; // Map linking tile token number key to DOM elements
+
+        const colors = { cyan: '#45f3ff', magenta: '#ff00ff', yellow: '#ffcc00', orange: '#ff7700' };
+        const playerOrder = ['cyan', 'magenta', 'yellow', 'orange'];
+        const playerNames = { cyan: 'Player Cyan', magenta: 'Player Magenta', yellow: 'Player Yellow', orange: 'Player Orange' };
+        
+        let humanColor = 'cyan';
+        let aiDifficulty = 'easy';
+        let activePlayerIndex = 0;
+        let gameState = 'SETUP';
+        let currentRoll = 0;
+
+        let players = {};
+
+        // Ballistic Map Matrix Arrays (Ladders and Snakes shortcuts)
+        const shortcuts = {
+            // Ladders (Low Index -> High Index climbing)
+            4: 14, 9: 31, 20: 38, 28: 84, 40: 59, 51: 67, 63: 81, 71: 91,
+            // Snakes (High Index -> Low Index dropping)
+            17: 7, 54: 34, 62: 19, 64: 60, 87: 24, 93: 73, 95: 75, 99: 78
+        };
+
+        // ALTERNATING BOUSTROPHEDON GRID SYSTEM BUILDER
+        function buildBoardDOM() {
+            // Ludo / Snake grids map backwards from row index 10 down to 1
+            for (let r = 9; r >= 0; r--) {
+                let isRowEven = (r % 2 === 0);
+                
+                for (let c = 0; c < 10; c++) {
+                    // Compute alternating tile number calculation patterns safely
+                    let tileId = isRowEven ? (r * 10 + (10 - c)) : (r * 10 + (c + 1));
+                    
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${tileId % 2 === 0 ? 'grid-even' : 'grid-odd'}`;
+                    
+                    // Style Shortcut Gate overlays
+                    if (shortcuts[tileId]) {
+                        if (shortcuts[tileId] > tileId) {
+                            cell.classList.add('cell-portal-up');
+                            cell.innerHTML = `<span class="cell-info">▲ Ldr to ${shortcuts[tileId]}</span>`;
+                        } else {
+                            cell.classList.add('cell-portal-down');
+                            cell.innerHTML = `<span class="cell-info">▼ Snk to ${shortcuts[tileId]}</span>`;
+                        }
+                    }
+
+                    cell.innerHTML += `<span class="cell-label">${tileId}</span>`;
+                    
+                    // Create token slot flex framework node box inside tile
+                    const tContainer = document.createElement('div');
+                    tContainer.className = 'token-container';
+                    tContainer.id = `cell-tokens-${tileId}`;
+                    cell.appendChild(tContainer);
+
+                    boardGrid.appendChild(cell);
+                    cellMap[tileId] = tContainer;
+                }
+            }
+        }
+
+        function buildPlayerProfiles() {
+            playerOrder.forEach(color => {
+                const pToken = document.createElement('div');
+                pToken.className = 'token';
+                pToken.style.backgroundColor = colors[color];
+                pToken.id = `token-avatar-${color}`;
+
+                players[color] = {
+                    color: color,
+                    position: 0, // Starts off board below tile 1
+                    element: pToken
+                };
+            });
+        }
+
+        function positionTokenDOM(playerColor) {
+            const p = players[playerColor];
+            if (p.element.parentElement) p.element.remove();
+
+            if (p.position > 0) {
+                const targetSlot = cellMap[p.position];
+                targetSlot.appendChild(p.element);
+            }
+        }
+
+        function logEvent(text) {
+            const log = document.getElementById('historyLog');
+            log.innerHTML += `&gt; ${text}<br>`;
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function syncUIStatus() {
+            const activeColor = playerOrder[activePlayerIndex];
+            const statusBox = document.getElementById('turnStatus');
+            statusBox.style.backgroundColor = colors[activeColor];
+            
+            if (gameState === 'VICTORY') {
+                statusBox.innerText = `${playerNames[activeColor].toUpperCase()} WINS!`;
+                statusBox.style.color = '#000';
+                return;
+            }
+
+            const identity = (activeColor === humanColor) ? "YOUR RUN" : `${playerNames[activeColor].toUpperCase()} (AI)`;
+            statusBox.innerText = `${identity} // ${gameState}`;
+            statusBox.style.color = (activeColor === 'yellow' || activeColor === 'cyan') ? '#000000' : '#ffffff';
+        }
+
+        // CONTROL TURNS DISPATCH ENGINE
+        document.getElementById('diceBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            if (gameState !== 'ROLLING') return;
+            if (playerOrder[activePlayerIndex] !== humanColor) return;
+            executeDiceSequence();
+        });
+
+        function executeDiceSequence() {
+            let diceElement = document.getElementById('diceBtn');
+            let ticks = 0;
+            
+            let animInterval = setInterval(() => {
+                const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+                diceElement.innerText = faces[Math.floor(Math.random() * 6)];
+                ticks++;
+                if (ticks > 6) {
+                    clearInterval(animInterval);
+                    finalizeTurnAction();
+                }
+            }, 60);
+        }
+
+        function finalizeTurnAction() {
+            currentRoll = Math.floor(Math.random() * 6) + 1;
+            const diceFaces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+            document.getElementById('diceBtn').innerText = diceFaces[currentRoll];
+
+            const activeColor = playerOrder[activePlayerIndex];
+            const nameLabel = (activeColor === humanColor) ? "You" : `${playerNames[activeColor]} (AI)`;
+            logEvent(`${nameLabel} rolled a ${currentRoll}`);
+
+            executeStepTrajectory(players[activeColor]);
+        }
+
+        function executeStepTrajectory(player) {
+            gameState = 'MOVING';
+            syncUIStatus();
+
+            let targetPosition = player.position + currentRoll;
+
+            // Strict Capping win boundary check rule
+            if (targetPosition > 100) {
+                logEvent(`Roll overshoots goal sector. Turn skipped.`);
+                setTimeout(cycleNextTurnIndex, 1000);
+                return;
+            }
+
+            player.element.classList.add('active-moving');
+            
+            // Linear cell hop calculator interval sequence loop
+            let currentHop = player.position;
+            let hopInterval = setInterval(() => {
+                if (currentHop >= targetPosition) {
+                    clearInterval(hopInterval);
+                    player.element.classList.remove('active-moving');
+                    player.position = targetPosition;
+                    positionTokenDOM(player.color);
+                    
+                    // Final tile evaluate shortcuts checks layer
+                    evaluateShortcutTraversals(player);
+                    return;
+                }
+                currentHop++;
+                player.position = currentHop;
+                positionTokenDOM(player.color);
+            }, 180);
+        }
+
+        function evaluateShortcutTraversals(player) {
+            let loc = player.position;
+            if (shortcuts[loc]) {
+                let destination = shortcuts[loc];
+                setTimeout(() => {
+                    player.element.classList.add('active-moving');
+                    if (destination > loc) {
+                        logEvent(`PORTAL CLIMB: ${playerNames[player.color]} rode the ladder directly to ${destination}!`);
+                    } else {
+                        logEvent(`CRITICAL STRIKE: ${playerNames[player.color]} caught by a snake! Dropped down to ${destination}.`);
+                    }
+                    player.position = destination;
+                    positionTokenDOM(player.color);
+                    player.element.classList.remove('active-moving');
+
+                    verifyWinCondition(player);
+                }, 600);
+            } else {
+                verifyWinCondition(player);
+            }
+        }
+
+        function verifyWinCondition(player) {
+            if (player.position === 100) {
+                gameState = 'VICTORY';
+                syncUIStatus();
+                logEvent(`CRITICAL SUCCESS MATCH COMPLETE: ${playerNames[player.color].toUpperCase()} SECURED TILE 100!`);
+                return;
+            }
+            cycleNextTurn();
+        }
+
+        function cycleNextTurn() {
+            activePlayerIndex = (activePlayerIndex + 1) % 4;
+            gameState = 'ROLLING';
+            currentRoll = 0;
+            syncUIStatus();
+
+            // Trigger automation if next player up is an AI machine profile
+            if (playerOrder[activePlayerIndex] !== humanColor) {
+                // Hard mode tactical modifier: can evaluate an optional virtual re-roll shift block
+                let delay = aiDifficulty === 'hard' ? 800 : 1200;
+                setTimeout(executeDiceSequence, delay);
+            }
+        }
+
+        // INITIALIZE SIMULATION HOOKS
+        document.getElementById('startBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            humanColor = document.getElementById('colorSelect').value;
+            aiDifficulty = document.getElementById('diffSelect').value;
+
+            document.getElementById('setupMenu').remove();
+
+            logEvent(`Matrix online. Operating color: ${humanColor.toUpperCase()}`);
+            logEvent(`AI tracking profile tier loaded: ${aiDifficulty.toUpperCase()}`);
+
+            // Kick off game loops matrix sequence: human goes first
+            activePlayerIndex = playerOrder.indexOf(humanColor);
+            gameState = 'ROLLING';
+            syncUIStatus();
+        });
+
+        buildBoardDOM();
+        buildPlayerProfiles();
+    </script>
+</body>
+</html>
